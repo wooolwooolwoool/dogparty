@@ -31,8 +31,6 @@ class DogPartySidebarProvider implements vscode.WebviewViewProvider {
     const now = Date.now()
     if (now - this.last >= 100) {
       const rate = this.totalCount * 10 // keys/sec
-      // this.totalCount = 0
-      // this.last = now
       return rate
     }
     return null
@@ -52,32 +50,31 @@ class DogPartySidebarProvider implements vscode.WebviewViewProvider {
     };
 
 	// typing event
-	const typingDisposable =
+	var typingDisposable =
         vscode.workspace.onDidChangeTextDocument((e) => {
           // エディタの入力だけ
           if (e.document.uri.scheme !== "file") {
             return
           }
-
           this.totalCount++
           this.lastCount++
-          // if (this.webview != null) {
-          //   this.webview.postMessage({
-          //     type: "typing",
-          //     totalCount: this.totalCount
-          //   })
-          // }
+          if (this.webview != null) {
+            this.webview.postMessage({
+              type: "typing",
+              totalCount: this.totalCount
+            })
+          }
         });
 
 	// rate timer
 	const timer = setInterval(() => {
 		const rate = this.flushRate()
 		if (rate !== null && this.webview != null) {
-			this.webview.postMessage({
-				type: "typing",
-				totalCount: this.totalCount,
-				lastCount: this.lastCount
-			})
+			// this.webview.postMessage({
+			// 	type: "typing",
+			// 	totalCount: this.totalCount,
+			// 	lastCount: this.lastCount
+			// })
       this.lastCount = 0
 		}
 	}, 500)
@@ -91,8 +88,26 @@ class DogPartySidebarProvider implements vscode.WebviewViewProvider {
   webviewView.webview.html = getWebviewHtml(spriteUri.toString());
   if (this.webview != null) {
     this.webview.onDidReceiveMessage(() => {
+      if (!webviewView.visible) {
         clearInterval(timer)
         typingDisposable.dispose()
+      } else {
+        typingDisposable =
+          vscode.workspace.onDidChangeTextDocument((e) => {
+            // エディタの入力だけ
+            if (e.document.uri.scheme !== "file") {
+              return
+            }
+            this.totalCount++
+            this.lastCount++
+            if (this.webview != null) {
+              this.webview.postMessage({
+                type: "typing",
+                totalCount: this.totalCount
+              })
+            }
+          });
+      }
       });
     }
   }
@@ -152,10 +167,14 @@ function getWebviewHtml(Uri: string): string {
 
     window.addEventListener("message", (ev) => {
       if (ev.data.type === "typing") {
-        count.textContent = "Total: " + ev.data.totalCount + "  Last: " + ev.data.lastCount;
+        // count.textContent = "Total: " + ev.data.totalCount + "  Last: " + ev.data.lastCount;
 
-        // しっぽフリフリ
-        ev.data.lastCount > 0 ? startWag() : stopWag()
+        // // しっぽフリフリ
+        // ev.data.lastCount > 0 ? startWag() : stopWag()
+        /////////////////////
+        count.textContent = "Total: " + ev.data.totalCount
+        frame = (frame + 1) % TOTAL_FRAMES;
+        render();
       }
       // count.textContent = "Recv: " + ev.data.type
     })
