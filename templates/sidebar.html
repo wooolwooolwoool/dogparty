@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<head>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Mochiy+Pop+One&display=swap" rel="stylesheet">
+<style>
+  body {
+    font-family: "Mochiy Pop One", sans-serif;
+  }
+  .dog {
+    width: 150px;
+    height: 150px;
+    background-image: url("${Uri}");
+    background-repeat: no-repeat;
+    background-position: 0px 0px;
+    image-rendering: auto;
+  }
+  #count {
+    font-size: 18px;
+    margin-bottom: 12px;
+  }
+  .room-item {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: solid 1px #000000;
+    margin: 2px;
+    padding: 2px;
+    cursor: pointer;
+    color: #000000;
+    // font-size: 16px;
+    background-color: #ffffffff;
+    user-select: none;
+    &:hover {
+      background-color: #cccccc;
+    }
+    &:active {
+      background-color: #eeeeee;
+    }
+    &:focus-visible {
+      outline: solid 2px #000000;
+    }
+    .room-name {
+    }
+    .room-count {
+      font-size: 10px;
+      color: #555555;
+    }
+  }
+</style>
+</head>
+<body style="background:#1e1e1e;color:#ddd;">
+  <h2>🐶 Dog Party</h2>
+  <div id="mydog" class="dog" style="font-size:48px"></div>
+  <div id="count">Total: 0</div>
+
+  <details><summary>Join Room</summary>
+    <input id="ip" placeholder="192.168.1.20:8787" value="localhost:8080" />
+    <button id="connect">Connect</button>
+    <input id="username" placeholder="Username" />
+    <div id="rooms"></div>
+    <div id="dogs"></div>
+  </details>
+  <div id="log"></div>
+  <div id="log2"></div>
+
+  <script>
+    const count = document.getElementById("count")
+
+    const mydog = document.getElementById("mydog");
+    const ip = document.getElementById("ip")
+    const connectBtn = document.getElementById("connect")
+    const log = document.getElementById("log")
+    const log2 = document.getElementById("log2")
+
+    const FRAME_WIDTH = 150;
+    const TOTAL_FRAMES = 2; // 2 or 3
+    let frames = {};
+    frames[mydog] = 0;
+    let timers = {};
+    let mytimer = null;
+    let lastCount = 0;
+
+    const INTERVAL = ${INTERVAL}; // ms
+
+    function render(dog) {
+      dog.style.backgroundPosition = `-${frames[dog] * FRAME_WIDTH}px 0px`;
+    }
+
+    function startWag(dog) {
+      if (timers[dog]) return;
+
+      timers[dog] = setInterval(() => {
+        frames[dog] = (frames[dog] + 1) % TOTAL_FRAMES;
+        render(dog);
+      }, 120); // 振る速さ
+    }
+
+    function stopWag(dog) {
+      clearInterval(timers[dog]);
+      timers[dog] = null;
+      frames[dog] = 0; // 基本姿勢
+      render(dog);
+    }
+    render(mydog);
+    let socket = null
+    let rooms = []
+    const userName = document.getElementById("username")
+    let myUserId = null
+    let ws = null
+    let dogs = {}
+
+    function calcIntensity(count) {
+      if (count === 0) return 0;
+
+      // 平均間隔が短い = 速い
+      return Math.max(10, INTERVAL / count); // 0 ~ 60
+    }
+
+    function applyWagFromIntensity(dog, intensity) {
+      log2.textContent = "Applying intensity: " + intensity + "\n"
+      if (intensity <= 0) {
+        dog.stop()
+      } else {
+        dog.setInterval(intensity)
+      }
+    }
+    function renderRooms(roomList) {
+      const container = document.getElementById("rooms")
+      container.innerHTML = ""
+
+      if (!roomList || roomList.length === 0) {
+        container.innerHTML = "<p>No rooms available 🐾</p>"
+        return
+      }
+
+      roomList.forEach(room => {
+        const div = document.createElement("div")
+        div.className = "room-item"
+
+        div.innerHTML = `
+          <div class="room-name">${room.name}</div>
+          <div class="room-count">:&emsp;${room.count} dogs</div>
+        `
+
+        div.onclick = () => {
+          joinRoom(room.id)
+        }
+
+        container.appendChild(div)
+      })
+    }
+
+    function joinRoom(id) {
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({
+          type: "joinRoom",
+          roomId: id,
+          userId: myUserId,
+          userName: userName.value || "Anonymous"
+        }))
+        if (mytimer) {
+          clearInterval(mytimer)
+          mytimer = null
+        }
+        mytimer = setInterval(() => {
+          ws.send(JSON.stringify({
+            type: "typingDiffs",
+            roomId: id,
+            userId: myUserId,
+            count: lastCount
+          }))
+          lastCount = 0
+        }, INTERVAL / 2)
+      }
+    }
+
+    function renderDogs(members) {
+      // members = [{name: "Alice", userId: 1}, {name: "Bob", userId: 2}]
+      const container = document.getElementById("dogs")
+      members.forEach(({name, userId}) => {
+        if (!dogs[userId] && myUserId !== userId) {
+          const dogDiv = document.createElement("div")
+          const dogTxtDiv = document.createElement("div")
+          dogTxtDiv.textContent = "name: " + name + " id: " + userId
+          dogTxtDiv.id = "dog-txt-" + userId
+          dogDiv.className = "dog"
+          dogDiv.id = "dog-" + userId
+          frames[dogDiv] = 0
+          container.appendChild(dogDiv)
+          container.appendChild(dogTxtDiv)
+
+          dogs[userId] = {
+            deltas: [],
+            lastTimestamp: null,
+            intervalId: null,
+            setInterval: function(interval) {
+              this.stop()
+              if (interval <= 0) return;
+              this.intervalId = setInterval(() => {
+                frames[dogDiv] = (frames[dogDiv] + 1) % TOTAL_FRAMES;
+                render(dogDiv);
+              }, interval)
+            },
+            stop: function() {
+              if (this.intervalId) {
+                clearInterval(this.intervalId)
+                this.intervalId = null
+              }
+              frames[dogDiv] = 0; // 基本姿勢
+              render(dogDiv);
+            }
+          }
+        }
+      })
+      // membersに含まれないDogは削除
+      for (const userId in dogs) {
+        if (!members.find(m => m.userId === parseInt(userId))) {
+          const dogDiv = document.getElementById("dog-" + userId)
+          const dogTxtDiv = document.getElementById("dog-txt-" + userId)
+          if (dogDiv) dogDiv.remove()
+          if (dogTxtDiv) dogTxtDiv.remove()
+          delete dogs[userId]
+        }
+      }
+    }
+
+    window.addEventListener("message", (ev) => {
+      if (ev.data.type === "typing") {
+        // しっぽフリフリ
+        count.textContent = "Total: " + ev.data.totalCount
+        frames[mydog] = (frames[mydog] + 1) % TOTAL_FRAMES;
+        lastCount++;
+        render(mydog);
+      }
+      // count.textContent = "Recv: " + ev.data.type
+    })
+
+    connectBtn.onclick = () => {
+      ws = new WebSocket("ws://" + ip.value)
+
+      ws.onopen = () => {
+        ws.send(JSON.stringify({ type: "getRooms" }))
+      }
+
+      ws.onmessage = (e) => {
+        const msg = JSON.parse(e.data)
+        log.textContent = "Recv: " + msg.type + "\n"
+
+        if (msg.type === "yourId") {
+          myUserId = msg.id
+          log.textContent += "Your ID: " + myUserId + "\n"
+        }
+
+        if (msg.type === "rooms") {
+          renderRooms(msg.rooms)
+        }
+
+        if (msg.type === "roomMembers") {
+          log.textContent += "Room Members Updated: " + JSON.stringify(msg.members);
+          renderDogs(msg.members)
+        }
+
+        if (msg.type === "typingInfo") {
+          log.textContent += "Typing Info Updated: " + JSON.stringify(msg.typing_info);
+          for (const info of msg.typing_info) {
+            const dog = dogs[info.userId]
+            if (dog) {
+              const intensity = calcIntensity(info.count)
+              applyWagFromIntensity(dog, intensity)
+            }
+          }
+        }
+
+        if (msg.type === "joinedRoom") {
+          log.textContent = "Joined room: " + msg.roomId
+        }
+      }
+    }
+
+  </script>
+</body>
+</html>
