@@ -2,7 +2,7 @@
   "name": "DogParty",
   "displayName": "Dog Party",
   "description": "Command Runner",
-  "version": "0.0.5",
+  "version": "0.0.1",
   "icon": "media/icon.png",
   "publisher": "woool",
   "repository": {
@@ -21,25 +21,13 @@
   ],
   "main": "./dist/extension.js",
   "contributes": {
-    "viewsContainers": {
-      "activitybar": [
-        {
-          "id": "DogPartySidebar",
-          "title": "Dog Party",
-          "icon": "media/icon.svg"
-        }
-      ]
-    },
-    "views": {
-      "DogPartySidebar": [
-        {
-          "type": "webview",
-          "id": "DogPartySidebar",
-          "name": "Dog Party"
-        }
-      ]
-    },
-    "commands": []
+    "commands": [
+      {
+        "command": "dogParty.start",
+        "title": "Start new dog party session",
+        "category": "Dog Party"
+      }
+    ]
   },
   "scripts": {
     "vscode:prepublish": "npm run package",

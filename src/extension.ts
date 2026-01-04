@@ -5,6 +5,7 @@ import fs from "fs";
 import path from "path";
 
 const INTERVAL = 5000
+let totalCount = 0
 
 function loadTemplate(name: string): string {
   try {
@@ -20,100 +21,70 @@ function loadTemplate(name: string): string {
 // This method is called when your extension is activated
 // Your extension is activated the very first time the command is executed
 export function activate(context: vscode.ExtensionContext) {
-  console.log("Activeating Command Sidebar Extension");
-  context.subscriptions.push(
-    vscode.window.registerWebviewViewProvider(
-      "DogPartySidebar",
-      new DogPartySidebarProvider(context.extensionUri, context)
-    )
-  );
-}
+  console.log("Activeating Dog Party extension");
+  let disposable = vscode.commands.registerCommand('dogParty.start', () => {
+      vscode.window.showInformationMessage('Dog Party started!');
+      // Create and show a new webview
+      const panel = vscode.window.createWebviewPanel(
+        'dogParty', // Identifies the type of the webview. Used internally
+        'Dog Party', // Title of the panel displayed to the user
+        vscode.ViewColumn.Two, // Editor column to show the new webview panel in.
+        {enableScripts: true, retainContextWhenHidden: true} // Webview options. More on these later.
+      );
+      // And set its HTML content
+      const spriteUri = panel.webview.asWebviewUri(
+        vscode.Uri.joinPath(
+          context.extensionUri,
+          "media",
+          "dogs_2.jpg"
+        )
+      );
+      panel.webview.html = getWebviewHtml(spriteUri.toString());
 
-// This method is called when your extension is deactivated
-export function deactivate() {}
-
-class DogPartySidebarProvider implements vscode.WebviewViewProvider {
-  public webview: vscode.Webview | null = null;
-  private _disposables: vscode.Disposable[] = [];
-
-  // ---- Typing Aggregator ----
-  private totalCount = 0
-  private lastCount = 0
-  private last = Date.now()
-
-  private flushRate(): number | null {
-    const now = Date.now()
-    if (now - this.last >= 100) {
-      const rate = this.totalCount * 10 // keys/sec
-      return rate
-    }
-    return null
-  }
-
-  constructor(
-    private readonly _extensionUri: vscode.Uri,
-    private readonly context: vscode.ExtensionContext // context を受け取る
-  ) {}
-
-  resolveWebviewView(webviewView: vscode.WebviewView) {
-    this.webview = webviewView.webview;
-    webviewView.webview.options = {
-      enableScripts: true,
-      // Restrict the webview to only load resources from the `dist` and `webview-ui/build` directories
-      localResourceRoots: [this._extensionUri],
-    };
-
-	// typing event
-	var typingDisposable =
-        vscode.workspace.onDidChangeTextDocument((e) => {
-          // エディタの入力だけ
-          if (e.document.uri.scheme !== "file") {
-            return
-          }
-          this.totalCount++
-          this.lastCount++
-          if (this.webview != null) {
-            this.webview.postMessage({
-              type: "typing",
-              totalCount: this.totalCount
-            })
-          }
-        });
-
-	// rate timer
-  const spriteUri = webviewView.webview.asWebviewUri(
-    vscode.Uri.joinPath(
-      this._extensionUri,
-      "media",
-      "dogs_2.jpg"
-    )
-  )
-  webviewView.webview.html = getWebviewHtml(spriteUri.toString());
-  if (this.webview != null) {
-    this.webview.onDidReceiveMessage(() => {
-      if (!webviewView.visible) {
-        typingDisposable.dispose()
-      } else {
-        typingDisposable =
+      // typing event
+      let typingDisposable =
           vscode.workspace.onDidChangeTextDocument((e) => {
             // エディタの入力だけ
             if (e.document.uri.scheme !== "file") {
               return
             }
-            this.totalCount++
-            this.lastCount++
-            if (this.webview != null) {
-              this.webview.postMessage({
+            totalCount++
+            if (panel.webview != null) {
+              panel.webview.postMessage({
                 type: "typing",
-                totalCount: this.totalCount
+                totalCount: totalCount
               })
             }
           });
-      }
-      });
-    }
-  }
+      // panel.webview.onDidReceiveMessage(() => {
+      // if (!panel.visible) {
+      //   if (typingDisposable != null) {
+      //     typingDisposable.dispose();
+      //   }
+      // } else {
+      //   typingDisposable =
+      //     vscode.workspace.onDidChangeTextDocument((e) => {
+      //       // エディタの入力だけ
+      //       if (e.document.uri.scheme !== "file") {
+      //         return
+      //       }
+      //       totalCount++
+      //       if (panel.webview != null) {
+      //         panel.webview.postMessage({
+      //           type: "typing",
+      //           totalCount: totalCount
+      //         })
+      //       }
+      //     });
+      // }
+      // });
+  });
+
+  context.subscriptions.push(disposable);
 }
+
+// This method is called when your extension is deactivated
+export function deactivate() {}
 
 function getWebviewHtml(Uri: string): string {
   return loadTemplate("sidebar").replace("${Uri}", Uri).replace("${INTERVAL}", INTERVAL.toString());
