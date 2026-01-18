@@ -27,6 +27,18 @@ This extension contributes the following settings:
 * `myExtension.enable`: Enable/disable this extension.
 * `myExtension.thing`: Set to `blah` to do something.
 
+### How to build
+
+```sh
+$ npx vsce package --yarn
+```
+
+### How to use
+
+1. Ctrl + Shift + P and execute ``` dogParty.start ```.
+2. You can change dog.
+
+
 ## Known Issues
 
 Calling out known issues can help

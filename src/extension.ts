@@ -35,8 +35,7 @@ export function activate(context: vscode.ExtensionContext) {
       const spriteUri = panel.webview.asWebviewUri(
         vscode.Uri.joinPath(
           context.extensionUri,
-          "media",
-          "dogs_2.jpg"
+          "media"
         )
       );
       panel.webview.html = getWebviewHtml(spriteUri.toString());
@@ -87,5 +86,17 @@ export function activate(context: vscode.ExtensionContext) {
 export function deactivate() {}
 
 function getWebviewHtml(Uri: string): string {
-  return loadTemplate("sidebar").replace("${Uri}", Uri).replace("${INTERVAL}", INTERVAL.toString());
+  // mediaの中からdogs_xxx.jpgを検索して埋め込む
+  const DogStyles = fs.readdirSync(path.join(__dirname, "../media"))
+    .filter(file => file.startsWith("dogs_") && file.endsWith(".jpg"))
+    .map(file => {
+      let name = file.replace("dogs_", "").replace(".jpg", "").replace(/_/g, " ");
+      name = name.charAt(0).toUpperCase() + name.slice(1);
+      return {file: file, name: name};
+    });
+  return loadTemplate("sidebar")
+    .replaceAll("${Uri}", Uri)
+    .replaceAll("${INTERVAL}", INTERVAL.toString())
+    .replaceAll("${DogImage_default}", "dogs_Corgi.jpg")
+    .replaceAll("${DogStyles}", JSON.stringify(DogStyles));
 }

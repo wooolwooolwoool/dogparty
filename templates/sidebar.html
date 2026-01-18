@@ -10,7 +10,7 @@
   .dog {
     width: 150px;
     height: 150px;
-    background-image: url("${Uri}");
+    background-image: url("${Uri}/${DogImage_default}");
     background-repeat: no-repeat;
     background-position: 0px 0px;
     image-rendering: auto;
@@ -19,8 +19,20 @@
     font-size: 18px;
     margin-bottom: 12px;
   }
+  #rooms {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    /* アイテム同士の隙間 */
+    gap: 2px;
+    behavior: "smooth";
+    flex-direction: column;
+    max-height: 300px;
+  }
+  .log_mp {
+    color: red;
+  }
   .room-item {
-    display: flex;
+    // display: flex;
     align-items: center;
     justify-content: center;
     border: solid 1px #000000;
@@ -41,8 +53,12 @@
       outline: solid 2px #000000;
     }
     .room-name {
+      align-items: center;
+      justify-content: center;
     }
     .room-count {
+      align-items: center;
+      justify-content: center;
       font-size: 10px;
       color: #555555;
     }
@@ -50,17 +66,24 @@
 </style>
 </head>
 <body style="background:#1e1e1e;color:#ddd;">
-  <h2>🐶 Dog Party</h2>
+  <h2>🐕 Dog Party 🐕</h2>
+  <select id="dog-style">
+  </select>
   <div id="mydog" class="dog" style="font-size:48px"></div>
   <div id="count">Total: 0</div>
+  <br/>
 
-  <details><summary>Join Room</summary>
+  <hr>
+  <h2>Multi play</h2>
+  <details id="room-details"><summary id="room-details-text">Join Room</summary>
+    <div id="log_mp"></div>
     <input id="ip" placeholder="192.168.1.20:8787" value="localhost:8080" />
     <button id="connect">Connect</button>
     <input id="username" placeholder="Username" />
     <div id="rooms"></div>
-    <div id="dogs"></div>
   </details>
+    <div id="dogs"></div>
+    <hr>
   <div id="log"></div>
   <div id="log2"></div>
 
@@ -72,6 +95,7 @@
     const connectBtn = document.getElementById("connect")
     const log = document.getElementById("log")
     const log2 = document.getElementById("log2")
+    const log_mp = document.getElementById("log_mp")
 
     const FRAME_WIDTH = 150;
     const TOTAL_FRAMES = 2; // 2 or 3
@@ -82,6 +106,25 @@
     let lastCount = 0;
 
     const INTERVAL = ${INTERVAL}; // ms
+
+    const dogStyleSelect = document.getElementById("dog-style");
+    const dogStyles = ${DogStyles};
+    dogStyles.forEach(style => {
+      const option = document.createElement("option");
+      option.value = style.file;
+      option.textContent = style.name;
+      dogStyleSelect.appendChild(option);
+    });
+
+    // 犬の画像を変更
+    dogStyleSelect.onchange = () => {
+      const selectedStyle = dogStyleSelect.value;
+      mydog.style.backgroundImage = 'url("${Uri}/' + selectedStyle;
+      // log2.textContent = "Changed dog style to: " + 'url("${Uri}/' + selectedStyle + " " + mydog.style.backgroundImage + "\n";
+      // リセット
+      frames[mydog] = 0;
+      render(mydog);
+    };
 
     function render(dog) {
       dog.style.backgroundPosition = `-${frames[dog] * FRAME_WIDTH}px 0px`;
@@ -145,6 +188,8 @@
 
         div.onclick = () => {
           joinRoom(room.id)
+          document.getElementById("room-details").open = false
+          document.getElementById("room-details-text").textContent = "Joined Room: " + room.name
         }
 
         container.appendChild(div)
@@ -152,6 +197,9 @@
     }
 
     function joinRoom(id) {
+      if (userName.value == "") {
+        log_mp.value = "Please input User Name";
+      }
       if (ws && ws.readyState === WebSocket.OPEN) {
         ws.send(JSON.stringify({
           type: "joinRoom",
