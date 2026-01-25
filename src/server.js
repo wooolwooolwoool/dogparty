@@ -106,7 +106,7 @@ console.info("Get message type:", data.type);
       break;
 
     case "joinRoom":
-      joinRoom(client, data.roomId, data.userId, data.userName);
+      joinRoom(client, data.roomId, data.userId, data.userName, data.dogStyle);
       break;
 
     case "typingDiffs":
@@ -138,7 +138,7 @@ function sendRooms(client) {
   );
 }
 
-function joinRoom(client, roomId, userId, name) {
+function joinRoom(client, roomId, userId, name, dogStyle) {
   leaveRoom(client);
 
   const room = rooms.get(roomId);
@@ -149,6 +149,7 @@ function joinRoom(client, roomId, userId, name) {
 
   client.name = name || "Anonymous";
   client.userId = userId;
+  client.dogStyle = dogStyle || "dog_Corgi.jpg";
 
   room.members.add(client);
 

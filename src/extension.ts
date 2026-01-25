@@ -21,7 +21,7 @@ function loadTemplate(name: string): string {
 // This method is called when your extension is activated
 // Your extension is activated the very first time the command is executed
 export function activate(context: vscode.ExtensionContext) {
-  console.log("Activeating Dog Party extension");
+  console.log("Activating Dog Party extension");
   let disposable = vscode.commands.registerCommand('dogParty.start', () => {
       vscode.window.showInformationMessage('Dog Party started!');
       // Create and show a new webview

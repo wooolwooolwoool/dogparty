@@ -68,10 +68,10 @@
 <body style="background:#1e1e1e;color:#ddd;">
   <h2>🐕 Dog Party 🐕</h2>
   <select id="dog-style">
+  <br/>
   </select>
   <div id="mydog" class="dog" style="font-size:48px"></div>
   <div id="count">Total: 0</div>
-  <br/>
 
   <hr>
   <h2>Multi play</h2>
@@ -82,6 +82,7 @@
     <input id="username" placeholder="Username" />
     <div id="rooms"></div>
   </details>
+  <hr>
     <div id="dogs"></div>
     <hr>
   <div id="log"></div>
@@ -153,6 +154,16 @@
     let ws = null
     let dogs = {}
 
+    function logger(log_, message) {
+      if (!log_) return;
+      log_.textContent = message + "\n";
+    }
+
+    function logger_add(log_, message) {
+      if (!log_) return;
+      log_.textContent += message + "\n";
+    }
+
     function calcIntensity(count) {
       if (count === 0) return 0;
 
@@ -161,7 +172,7 @@
     }
 
     function applyWagFromIntensity(dog, intensity) {
-      log2.textContent = "Applying intensity: " + intensity + "\n"
+      logger(log2, "Applying intensity: " + intensity);
       if (intensity <= 0) {
         dog.stop()
       } else {
@@ -205,7 +216,8 @@
           type: "joinRoom",
           roomId: id,
           userId: myUserId,
-          userName: userName.value || "Anonymous"
+          userName: userName.value || "Anonymous",
+          dogStyle: dogStyleSelect.value
         }))
         if (mytimer) {
           clearInterval(mytimer)
@@ -216,7 +228,8 @@
             type: "typingDiffs",
             roomId: id,
             userId: myUserId,
-            count: lastCount
+            count: lastCount,
+            dogStyle: dogStyleSelect.value
           }))
           lastCount = 0
         }, INTERVAL / 2)
@@ -226,7 +239,7 @@
     function renderDogs(members) {
       // members = [{name: "Alice", userId: 1}, {name: "Bob", userId: 2}]
       const container = document.getElementById("dogs")
-      members.forEach(({name, userId}) => {
+      members.forEach(({name, userId, dogStyle}) => {
         if (!dogs[userId] && myUserId !== userId) {
           const dogDiv = document.createElement("div")
           const dogTxtDiv = document.createElement("div")
@@ -234,6 +247,7 @@
           dogTxtDiv.id = "dog-txt-" + userId
           dogDiv.className = "dog"
           dogDiv.id = "dog-" + userId
+          dogDiv.style.backgroundImage = 'url("${Uri}/' + (dogStyle || "${DogImage_default}") + '")';
           frames[dogDiv] = 0
           container.appendChild(dogDiv)
           container.appendChild(dogTxtDiv)
@@ -293,11 +307,11 @@
 
       ws.onmessage = (e) => {
         const msg = JSON.parse(e.data)
-        log.textContent = "Recv: " + msg.type + "\n"
+        logger(log_mp, "Recv: " + msg.type);
 
         if (msg.type === "yourId") {
           myUserId = msg.id
-          log.textContent += "Your ID: " + myUserId + "\n"
+          logger_add(log_mp, "Your ID: " + myUserId);
         }
 
         if (msg.type === "rooms") {
@@ -305,12 +319,12 @@
         }
 
         if (msg.type === "roomMembers") {
-          log.textContent += "Room Members Updated: " + JSON.stringify(msg.members);
+          logger_add(log_mp, "Room Members Updated: " + JSON.stringify(msg.members));
           renderDogs(msg.members)
         }
 
         if (msg.type === "typingInfo") {
-          log.textContent += "Typing Info Updated: " + JSON.stringify(msg.typing_info);
+          logger_add(log_mp, "Typing Info Updated: " + JSON.stringify(msg.typing_info));
           for (const info of msg.typing_info) {
             const dog = dogs[info.userId]
             if (dog) {
@@ -322,6 +336,7 @@
 
         if (msg.type === "joinedRoom") {
           log.textContent = "Joined room: " + msg.roomId
+          logger(log_mp, "Joined Room: " + msg.roomId);
         }
       }
     }
