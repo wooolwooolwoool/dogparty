@@ -7,13 +7,20 @@
   body {
     font-family: "Mochiy Pop One", sans-serif;
   }
+  #dog-style {
+    width: 100px;
+    border-radius: 4px;
+  }
   .dog {
-    width: 150px;
-    height: 150px;
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    background-size: 200% 100%;
     background-image: url("${Uri}/${DogImage_default}");
     background-repeat: no-repeat;
-    background-position: 0px 0px;
+    background-position: 0% 0%;
     image-rendering: auto;
+    max-height: 150px;
+    max-width: 150px;
   }
   #count {
     font-size: 18px;
@@ -21,7 +28,11 @@
   }
   #rooms {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    /* auto-fill: 幅が許す限り要素を詰め込む
+       Xpx: 各要素の固定幅
+    */
+    grid-template-columns: repeat(auto-fill, 50px);
+
     /* アイテム同士の隙間 */
     gap: 2px;
     behavior: "smooth";
@@ -33,6 +44,7 @@
   }
   .room-item {
     // display: flex;
+    width: 48px;
     align-items: center;
     justify-content: center;
     border: solid 1px #000000;
@@ -65,11 +77,27 @@
   }
 </style>
 </head>
-<body style="background:#1e1e1e;color:#ddd;">
-  <h2>🐕 Dog Party 🐕</h2>
+<body style="background-color:white;color:darkgray;padding:5px;">
+  <!--<h2>🐕 Dog Party 🐕</h2>-->
+  <div id="name-container" style="display: flex; align-items: center; gap: 8px; font-family: sans-serif;">
+
+      <div id="display-mode" style="display: flex; align-items: center;">
+          <span id="name-label" style="font-size: 1.2rem; font-family: 'Mochiy Pop One'">User Name</span>
+          <button onclick="toggleEdit(true)" style="background: none; border: none; cursor: pointer; font-size: 1rem; margin-left: 5px;" title="Edit">
+              ✎
+          </button>
+      </div>
+
+      <div id="edit-mode" style="display: none; align-items: center; gap: 5px; width: 100%;">
+          <input type="text" id="name-input" style="padding: 4px 8px; border: 1px solid #ccc; border-radius: 4px;">
+          <button onclick="updateName()" style="padding: 4px 12px; cursor: pointer; background-color: #007acc; color: white; border: none; border-radius: 4px;">
+              Update
+          </button>
+      </div>
+  </div>
   <select id="dog-style">
-  <br/>
   </select>
+  <br/>
   <div id="mydog" class="dog" style="font-size:48px"></div>
   <div id="count">Total: 0</div>
 
@@ -79,10 +107,8 @@
     <div id="log_mp"></div>
     <input id="ip" placeholder="192.168.1.20:8787" value="localhost:8080" />
     <button id="connect">Connect</button>
-    <input id="username" placeholder="Username" />
     <div id="rooms"></div>
   </details>
-  <hr>
     <div id="dogs"></div>
     <hr>
   <div id="log"></div>
@@ -128,7 +154,7 @@
     };
 
     function render(dog) {
-      dog.style.backgroundPosition = `-${frames[dog] * FRAME_WIDTH}px 0px`;
+      dog.style.backgroundPosition = `${frames[dog] * 100}% 0%`;
     }
 
     function startWag(dog) {
@@ -149,7 +175,7 @@
     render(mydog);
     let socket = null
     let rooms = []
-    const userName = document.getElementById("username")
+    const userName = document.getElementById("name-label")
     let myUserId = null
     let ws = null
     let dogs = {}
@@ -224,6 +250,7 @@
           mytimer = null
         }
         mytimer = setInterval(() => {
+          if (lastCount === 0) return;
           ws.send(JSON.stringify({
             type: "typingDiffs",
             roomId: id,
@@ -336,9 +363,39 @@
 
         if (msg.type === "joinedRoom") {
           log.textContent = "Joined room: " + msg.roomId
-          logger(log_mp, "Joined Room: " + msg.roomId);
         }
       }
+    }
+    // --- ユーザー名編集機能 ---
+    const displayMode = document.getElementById('display-mode');
+    const editMode = document.getElementById('edit-mode');
+    const nameLabel = document.getElementById('name-label');
+    const nameInput = document.getElementById('name-input');
+
+    // モード切り替え関数
+    function toggleEdit(isEdit) {
+        if (isEdit) {
+            nameInput.value = nameLabel.textContent; // 現在の名前を入力欄にセット
+            displayMode.style.display = 'none';
+            editMode.style.display = 'flex';
+            nameInput.focus(); // 自動でフォーカス
+        } else {
+            displayMode.style.display = 'flex';
+            editMode.style.display = 'none';
+        }
+    }
+
+    // 更新処理
+    function updateName() {
+        const newName = nameInput.value.trim();
+        if (newName) {
+            nameLabel.textContent = newName;
+
+            // --- ここでVS Code側にデータを送る処理を入れる ---
+            // vscode.postMessage({ command: 'updateSettings', text: newName });
+
+            toggleEdit(false);
+        }
     }
 
   </script>

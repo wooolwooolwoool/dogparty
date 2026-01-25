@@ -25,7 +25,17 @@
         "title": "Start new dog party session",
         "category": "Dog Party"
       }
-    ]
+    ],
+    "views": {
+      "explorer": [
+        {
+          "type": "webview",
+          "id": "dog-party-view",
+          "name": "Dog Party",
+          "visibility": "visible"
+        }
+      ]
+    }
   },
   "scripts": {
     "vscode:prepublish": "npm run package",
@@ -51,7 +61,7 @@
     "@vscode/test-cli": "^0.0.11",
     "@vscode/vsce": "^3.3.0",
     "npm": "^11.7.0",
-    "vsce": "^1.97.0",
+    "vsce": "^2.15.0",
     "ws": "^8.18.3",
     "yarn": "^1.22.22"
   }

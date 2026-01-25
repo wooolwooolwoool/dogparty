@@ -21,7 +21,7 @@ function loadTemplate(name: string): string {
 // This method is called when your extension is activated
 // Your extension is activated the very first time the command is executed
 export function activate(context: vscode.ExtensionContext) {
-  console.log("Activating Dog Party extension");
+  console.log("Activeating Dog Party extension");
   let disposable = vscode.commands.registerCommand('dogParty.start', () => {
       vscode.window.showInformationMessage('Dog Party started!');
       // Create and show a new webview
@@ -80,6 +80,12 @@ export function activate(context: vscode.ExtensionContext) {
   });
 
   context.subscriptions.push(disposable);
+
+  const provider = new DogPartyViewProvider(context.extensionUri);
+
+  context.subscriptions.push(
+      vscode.window.registerWebviewViewProvider('dog-party-view', provider)
+  );
 }
 
 // This method is called when your extension is deactivated
@@ -100,3 +106,40 @@ function getWebviewHtml(Uri: string): string {
     .replaceAll("${DogImage_default}", "dogs_Corgi.jpg")
     .replaceAll("${DogStyles}", JSON.stringify(DogStyles));
 }
+
+class DogPartyViewProvider implements vscode.WebviewViewProvider {
+    constructor(private readonly _extensionUri: vscode.Uri) {}
+    // VSCodeがビューを表示する準備ができた時に呼ばれる
+    public resolveWebviewView(
+        webviewView: vscode.WebviewView,
+        context: vscode.WebviewViewResolveContext,
+        _token: vscode.CancellationToken,
+    ) {
+        webviewView.webview.options = {
+            enableScripts: true, // JSを有効にする
+        };
+
+        const spriteUri = webviewView.webview.asWebviewUri(
+          vscode.Uri.joinPath(
+            this._extensionUri,
+            "media"
+          )
+        );
+        // ここで表示したいHTMLを注入
+        webviewView.webview.html = getWebviewHtml(spriteUri.toString());
+        vscode.workspace.onDidChangeTextDocument((e) => {
+            // エディタの入力だけ
+            if (e.document.uri.scheme !== "file") {
+              return
+            }
+            totalCount++
+            if (webviewView.webview != null) {
+              webviewView.webview.postMessage({
+                type: "typing",
+                totalCount: totalCount
+              })
+            }
+          });
+    }
+
+  }
